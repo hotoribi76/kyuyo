@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="給与計算">
+<title>給与計算ツール</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { height: 100%; background: #0f0f12; }
+  body {
+    min-height: 100dvh;
+    background: #0f0f12;
+    color: #f0ede8;
+    font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif;
+    padding: env(safe-area-inset-top, 20px) env(safe-area-inset-right, 16px) 0 env(safe-area-inset-left, 16px);
+    padding-top: max(env(safe-area-inset-top), 20px);
+    max-width: 520px;
+    margin: 0 auto;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* ── Header ── */
+  .header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; padding: 0 4px; }
+  .badge {
+    width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0;
+    background: linear-gradient(135deg, #e8b84b, #c98d1a);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: #0f0f12;
+    box-shadow: 0 4px 16px rgba(232,184,75,.35);
+  }
+  .title    { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+  .subtitle { font-size: 12px; color: #888; margin-top: 3px; }
+
+  /* ── Card ── */
+  .card { background: #1a1a20; border: 1px solid #2a2a32; border-radius: 20px; padding: 20px 16px; margin-bottom: 14px; }
+
+  /* ── Date input ── */
+  .field-label { font-size: 12px; color: #888; letter-spacing: .04em; display: block; margin-bottom: 8px; }
+  .date-input {
+    width: 100%; background: #0f0f12; border: 1px solid #2a2a32;
+    border-radius: 10px; color: #f0ede8; font-size: 16px;
+    padding: 12px; outline: none; display: block;
+    transition: border-color .2s;
+  }
+  .date-input:focus { border-color: #e8b84b; }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.5); cursor: pointer; }
+
+  /* ── Stepper ── */
+  .stepper-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .stepper-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .stepper-labelrow { display: flex; justify-content: space-between; align-items: baseline; }
+  .stepper-preview { font-size: 11px; color: #e8b84b; min-height: 14px; }
+  .stepper-ctrl {
+    display: flex; align-items: center;
+    background: #0f0f12; border: 1px solid #2a2a32; border-radius: 12px; overflow: hidden;
+    transition: border-color .2s;
+  }
+  .stepper-ctrl:focus-within { border-color: #e8b84b; }
+  .step-btn {
+    width: 48px; height: 52px; flex-shrink: 0;
+    background: #1e1e26; border: none; color: #aaa;
+    font-size: 20px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center;
+    touch-action: manipulation; user-select: none;
+    transition: background .1s;
+  }
+  .step-btn:active { background: #2a2a38; }
+  .step-input {
+    flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+    color: #f0ede8; font-size: 24px; font-weight: 700;
+    text-align: center; height: 52px; padding: 0 4px;
+    -webkit-appearance: none;
+  }
+  .step-unit { font-size: 13px; color: #555; padding-right: 8px; flex-shrink: 0; }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+  /* ── Add Button ── */
+  .add-btn {
+    width: 100%; background: linear-gradient(135deg, #e8b84b, #c98d1a);
+    color: #0f0f12; border: none; border-radius: 14px;
+    padding: 16px; font-size: 16px; font-weight: 700;
+    cursor: pointer; letter-spacing: .04em;
+    touch-action: manipulation; transition: transform .1s, filter .1s;
+    font-family: inherit;
+  }
+  .add-btn:active { transform: scale(.97); filter: brightness(.95); }
+
+  /* ── Total Card ── */
+  .total-card {
+    background: #1a1a20; border: 1px solid #2a2a32; border-radius: 20px;
+    padding: 18px 20px; display: flex; justify-content: space-between;
+    align-items: center; margin-bottom: 16px;
+    transition: border-color .3s, box-shadow .3s;
+  }
+  .total-card.flash { border-color: #e8b84b; box-shadow: 0 0 24px rgba(232,184,75,.25); }
+  .total-label  { font-size: 10px; color: #888; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
+  .total-amount { font-size: 30px; font-weight: 700; color: #e8b84b; letter-spacing: -.03em; }
+  .total-sub    { font-size: 11px; color: #555; margin-top: 4px; }
+  .total-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .csv-btn {
+    background: linear-gradient(135deg, #e8b84b, #c98d1a); color: #0f0f12;
+    border: none; border-radius: 9px; padding: 9px 16px;
+    font-size: 13px; font-weight: 700; cursor: pointer;
+    touch-action: manipulation; font-family: inherit;
+    transition: transform .1s;
+  }
+  .csv-btn:active { transform: scale(.95); }
+  .csv-btn:disabled { opacity: .4; cursor: default; }
+  .reset-btn {
+    background: none; border: 1px solid #333; border-radius: 7px;
+    color: #777; font-size: 11px; padding: 6px 12px; cursor: pointer;
+    touch-action: manipulation; font-family: inherit;
+  }
+
+  /* ── List ── */
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .date-group { background: #1a1a20; border: 1px solid #2a2a32; border-radius: 16px; overflow: hidden; }
+  .date-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px; cursor: pointer; min-height: 56px;
+    touch-action: manipulation; user-select: none;
+    transition: background .15s;
+  }
+  .date-row:active { background: rgba(255,255,255,.04); }
+  .date-left  { display: flex; align-items: center; gap: 8px; }
+  .chevron    { font-size: 13px; color: #777; width: 14px; display: inline-block; transition: transform .2s; }
+  .chevron.open { transform: rotate(90deg); }
+  .date-text  { font-size: 14px; font-weight: 600; }
+  .date-pill  { background: #2a2a32; border-radius: 20px; padding: 2px 8px; font-size: 10px; color: #888; }
+  .date-tot   { font-size: 16px; font-weight: 700; color: #e8b84b; }
+  .day-records { background: #131318; }
+  .record-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 13px 16px 13px 28px; border-top: 1px solid #1e1e26;
+  }
+  .rec-left  { display: flex; align-items: center; gap: 10px; }
+  .rec-num   { font-size: 11px; color: #555; min-width: 16px; }
+  .rec-main  { font-size: 13px; color: #ccc; margin-bottom: 2px; }
+  .rec-sub   { font-size: 11px; color: #555; }
+  .rec-right { display: flex; align-items: center; gap: 8px; }
+  .rec-amt   { font-size: 15px; font-weight: 600; }
+  .del-btn {
+    width: 40px; height: 40px; background: rgba(255,255,255,.04);
+    border: none; border-radius: 10px; color: #666;
+    font-size: 18px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center;
+    touch-action: manipulation; flex-shrink: 0;
+    transition: background .1s;
+  }
+  .del-btn:active { background: rgba(255,80,80,.15); color: #f66; }
+
+  /* ── Empty ── */
+  .empty { text-align: center; color: #555; font-size: 13px; padding: 40px 0; }
+  .empty-icon { font-size: 32px; margin-bottom: 10px; }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: max(env(safe-area-inset-bottom), 24px);
+    left: 50%; transform: translateX(-50%);
+    background: #2a2a32; color: #f0ede8;
+    border-radius: 100px; padding: 10px 20px;
+    font-size: 13px; font-weight: 500; white-space: nowrap;
+    box-shadow: 0 4px 20px rgba(0,0,0,.5);
+    z-index: 999; pointer-events: none;
+    animation: fadeup .2s ease;
+    opacity: 1; transition: opacity .3s;
+  }
+  .toast.hide { opacity: 0; }
+  @keyframes fadeup {
+    from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+
+  /* 下部セーフエリア */
+  .bottom-spacer { height: max(env(safe-area-inset-bottom), 40px); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="badge">¥</div>
+  <div>
+    <div class="title">給与計算</div>
+    <div class="subtitle">時給 1,450円 · 残業25%増</div>
+  </div>
+</div>
+
+<!-- 入力カード -->
+<div class="card">
+  <label class="field-label">日付</label>
+  <input class="date-input" type="date" id="dateInput">
+
+  <div class="stepper-row">
+    <div class="stepper-wrap">
+      <div class="stepper-labelrow">
+        <span class="field-label" style="margin:0">通常時間</span>
+        <span class="stepper-preview" id="previewHours"></span>
+      </div>
+      <div class="stepper-ctrl">
+        <button class="step-btn" onclick="step('hours',-0.5)">－</button>
+        <input class="step-input" type="number" id="hours" min="0" step="0.5" placeholder="0" inputmode="decimal" oninput="updatePreview()">
+        <span class="step-unit">h</span>
+        <button class="step-btn" onclick="step('hours',0.5)">＋</button>
+      </div>
+    </div>
+    <div class="stepper-wrap">
+      <div class="stepper-labelrow">
+        <span class="field-label" style="margin:0">残業時間</span>
+        <span class="stepper-preview" id="previewOT"></span>
+      </div>
+      <div class="stepper-ctrl">
+        <button class="step-btn" onclick="step('overtime',-0.5)">－</button>
+        <input class="step-input" type="number" id="overtime" min="0" step="0.5" placeholder="0" inputmode="decimal" oninput="updatePreview()">
+        <span class="step-unit">h</span>
+        <button class="step-btn" onclick="step('overtime',0.5)">＋</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="add-btn" onclick="addRecord()">追加する</button>
+</div>
+
+<!-- 合計 -->
+<div class="total-card" id="totalCard">
+  <div>
+    <div class="total-label">累計支給額</div>
+    <div class="total-amount" id="totalAmount">¥0</div>
+    <div class="total-sub" id="totalSub">0件 · 0日分</div>
+  </div>
+  <div class="total-actions">
+    <button class="csv-btn" id="csvBtn" disabled onclick="exportCSV()">↓ CSV</button>
+    <button class="reset-btn" id="resetBtn" disabled onclick="resetAll()">リセット</button>
+  </div>
+</div>
+
+<!-- リスト -->
+<div class="list" id="list"></div>
+<div class="empty" id="empty">
+  <div class="empty-icon">📋</div>
+  <div>時間を入力して追加してください</div>
+</div>
+
+<div class="bottom-spacer"></div>
+<div class="toast" id="toast" style="display:none"></div>
+
+<script>
+const RATE = 1450;
+const OT   = 1.25;
+const KEY  = 'salary_v1';
+
+let records = [];
+let openDate = null;
+let toastTimer = null;
+
+// ── Init ──────────────────────────────────────────────────
+(function init() {
+  try { records = JSON.parse(localStorage.getItem(KEY)) || []; } catch { records = []; }
+  const d = new Date();
+  document.getElementById('dateInput').value = d.toISOString().slice(0,10);
+  render();
+})();
+
+// ── Stepper ───────────────────────────────────────────────
+function step(id, delta) {
+  const el  = document.getElementById(id);
+  const val = parseFloat(el.value) || 0;
+  el.value  = Math.max(0, Math.round((val + delta) * 10) / 10);
+  updatePreview();
+}
+
+function updatePreview() {
+  const h  = parseFloat(document.getElementById('hours').value)    || 0;
+  const ot = parseFloat(document.getElementById('overtime').value) || 0;
+  document.getElementById('previewHours').textContent = h  ? '¥' + Math.floor(h  * RATE).toLocaleString()       : '';
+  document.getElementById('previewOT'   ).textContent = ot ? '¥' + Math.floor(ot * RATE * OT).toLocaleString() : '';
+}
+
+// ── Add ───────────────────────────────────────────────────
+function addRecord() {
+  const h  = parseFloat(document.getElementById('hours').value)    || 0;
+  const ot = parseFloat(document.getElementById('overtime').value) || 0;
+  const dt = document.getElementById('dateInput').value;
+  if (!h && !ot) { toast('時間を入力してください'); return; }
+
+  const reg = Math.floor(h  * RATE);
+  const ovt = Math.floor(ot * RATE * OT);
+  const amt = reg + ovt;
+
+  records.push({ id: Date.now(), date: dt, hours: h, overtime: ot, regularPay: reg, overtimePay: ovt, amount: amt });
+  save(); openDate = dt;
+  document.getElementById('hours').value    = '';
+  document.getElementById('overtime').value = '';
+  updatePreview();
+
+  const tc = document.getElementById('totalCard');
+  tc.classList.add('flash');
+  setTimeout(() => tc.classList.remove('flash'), 600);
+
+  toast('¥' + amt.toLocaleString() + ' を追加しました');
+  render();
+}
+
+// ── Delete ────────────────────────────────────────────────
+function deleteRecord(id) {
+  records = records.filter(r => r.id !== id);
+  save(); toast('削除しました'); render();
+}
+
+// ── Reset ─────────────────────────────────────────────────
+function resetAll() {
+  if (!confirm('すべての記録を削除しますか？')) return;
+  records = []; openDate = null;
+  save(); toast('リセットしました'); render();
+}
+
+// ── Toggle date ───────────────────────────────────────────
+function toggleDate(d) {
+  openDate = openDate === d ? null : d;
+  render();
+}
+
+// ── Render ────────────────────────────────────────────────
+function render() {
+  const total = records.reduce((s, r) => s + r.amount, 0);
+  const grouped = {};
+  records.forEach(r => { (grouped[r.date] = grouped[r.date] || []).push(r); });
+  const dates = Object.keys(grouped).sort((a,b) => b.localeCompare(a));
+
+  document.getElementById('totalAmount').textContent = '¥' + total.toLocaleString();
+  document.getElementById('totalSub').textContent    = records.length + '件 · ' + dates.length + '日分';
+  document.getElementById('csvBtn'  ).disabled       = records.length === 0;
+  document.getElementById('resetBtn').disabled       = records.length === 0;
+
+  const list  = document.getElementById('list');
+  const empty = document.getElementById('empty');
+  empty.style.display = dates.length ? 'none' : 'block';
+
+  list.innerHTML = dates.map(d => {
+    const dr    = grouped[d];
+    const dTot  = dr.reduce((s,r) => s + r.amount, 0);
+    const isOpen = openDate === d;
+    const dow   = ['日','月','火','水','木','金','土'][new Date(d).getDay()];
+    const [,m,day] = d.split('-');
+    const label = parseInt(m) + '/' + parseInt(day) + '（' + dow + '）';
+
+    const rows = isOpen ? dr.map((r,i) => `
+      <div class="record-row">
+        <div class="rec-left">
+          <span class="rec-num">${i+1}</span>
+          <div>
+            <div class="rec-main">通常 ${r.hours}h ＋ 残業 ${r.overtime}h</div>
+            <div class="rec-sub">基本 ¥${r.regularPay.toLocaleString()} ＋ 残業 ¥${r.overtimePay.toLocaleString()}</div>
+          </div>
+        </div>
+        <div class="rec-right">
+          <span class="rec-amt">¥${r.amount.toLocaleString()}</span>
+          <button class="del-btn" onclick="deleteRecord(${r.id})" aria-label="削除">×</button>
+        </div>
+      </div>`).join('') : '';
+
+    return `
+      <div class="date-group">
+        <div class="date-row" onclick="toggleDate('${d}')">
+          <div class="date-left">
+            <span class="chevron ${isOpen?'open':''}">▸</span>
+            <span class="date-text">${label}</span>
+            <span class="date-pill">${dr.length}</span>
+          </div>
+          <span class="date-tot">¥${dTot.toLocaleString()}</span>
+        </div>
+        ${isOpen ? '<div class="day-records">' + rows + '</div>' : ''}
+      </div>`;
+  }).join('');
+}
+
+// ── CSV ───────────────────────────────────────────────────
+function exportCSV() {
+  const h = ['日付','通常時間(h)','残業時間(h)','基本給(円)','残業代(円)','支給合計(円)'];
+  const rows = records.map(r => [r.date,r.hours,r.overtime,r.regularPay,r.overtimePay,r.amount]);
+  rows.push(['合計','','','','',records.reduce((s,r)=>s+r.amount,0)]);
+  const csv = [h,...rows].map(r=>r.join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = '給与明細_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click(); URL.revokeObjectURL(url);
+}
+
+// ── Save ──────────────────────────────────────────────────
+function save() { try { localStorage.setItem(KEY, JSON.stringify(records)); } catch {} }
+
+// ── Toast ─────────────────────────────────────────────────
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block'; el.classList.remove('hide');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.add('hide');
+    setTimeout(() => { el.style.display = 'none'; }, 300);
+  }, 2000);
+}
+</script>
+</body>
+</html>
