@@ -178,6 +178,21 @@
 
   /* 下部セーフエリア */
   .bottom-spacer { height: max(env(safe-area-inset-bottom), 40px); }
+
+  /* ── Print (PDF出力) ── */
+  #printArea { display: none; }
+  @media print {
+    .header, .card, .total-card, .list, .empty, .toast, .bottom-spacer { display: none !important; }
+    html, body { background: #fff; color: #000; }
+    #printArea { display: block; }
+    #printArea h1 { font-size: 18px; margin-bottom: 4px; }
+    #printArea .print-meta { font-size: 12px; color: #444; margin-bottom: 16px; }
+    #printArea table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    #printArea th, #printArea td { border: 1px solid #999; padding: 6px 8px; text-align: right; }
+    #printArea th:first-child, #printArea td:first-child { text-align: left; }
+    #printArea thead th { background: #eee; }
+    #printArea tfoot td { font-weight: 700; }
+  }
 </style>
 </head>
 <body>
@@ -233,6 +248,7 @@
     <div class="total-sub" id="totalSub">0件 · 0日分</div>
   </div>
   <div class="total-actions">
+    <button class="csv-btn" id="pdfBtn" disabled onclick="exportPDF()">↓ PDF</button>
     <button class="csv-btn" id="csvBtn" disabled onclick="exportCSV()">↓ CSV</button>
     <button class="reset-btn" id="resetBtn" disabled onclick="resetAll()">リセット</button>
   </div>
@@ -247,6 +263,7 @@
 
 <div class="bottom-spacer"></div>
 <div class="toast" id="toast" style="display:none"></div>
+<div id="printArea"></div>
 
 <script>
 const RATE = 1450;
@@ -325,6 +342,12 @@ function toggleDate(d) {
 }
 
 // ── Render ────────────────────────────────────────────────
+function formatDateLabel(d) {
+  const dow = ['日','月','火','水','木','金','土'][new Date(d).getDay()];
+  const [,m,day] = d.split('-');
+  return parseInt(m) + '/' + parseInt(day) + '（' + dow + '）';
+}
+
 function render() {
   const total = records.reduce((s, r) => s + r.amount, 0);
   const grouped = {};
@@ -333,6 +356,7 @@ function render() {
 
   document.getElementById('totalAmount').textContent = '¥' + total.toLocaleString();
   document.getElementById('totalSub').textContent    = records.length + '件 · ' + dates.length + '日分';
+  document.getElementById('pdfBtn'  ).disabled       = records.length === 0;
   document.getElementById('csvBtn'  ).disabled       = records.length === 0;
   document.getElementById('resetBtn').disabled       = records.length === 0;
 
@@ -344,9 +368,7 @@ function render() {
     const dr    = grouped[d];
     const dTot  = dr.reduce((s,r) => s + r.amount, 0);
     const isOpen = openDate === d;
-    const dow   = ['日','月','火','水','木','金','土'][new Date(d).getDay()];
-    const [,m,day] = d.split('-');
-    const label = parseInt(m) + '/' + parseInt(day) + '（' + dow + '）';
+    const label = formatDateLabel(d);
 
     const rows = isOpen ? dr.map((r,i) => `
       <div class="record-row">
@@ -376,6 +398,34 @@ function render() {
         ${isOpen ? '<div class="day-records">' + rows + '</div>' : ''}
       </div>`;
   }).join('');
+}
+
+// ── PDF ───────────────────────────────────────────────────
+function exportPDF() {
+  if (!records.length) { toast('記録がありません'); return; }
+  const sorted = [...records].sort((a,b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const total  = sorted.reduce((s,r) => s + r.amount, 0);
+
+  const rows = sorted.map(r => `
+    <tr>
+      <td>${formatDateLabel(r.date)}</td>
+      <td>${r.hours}</td>
+      <td>${r.overtime}</td>
+      <td>¥${r.regularPay.toLocaleString()}</td>
+      <td>¥${r.overtimePay.toLocaleString()}</td>
+      <td>¥${r.amount.toLocaleString()}</td>
+    </tr>`).join('');
+
+  document.getElementById('printArea').innerHTML = `
+    <h1>給与明細</h1>
+    <div class="print-meta">出力日 ${new Date().toLocaleDateString('ja-JP')} ／ 時給 ¥${RATE.toLocaleString()}（残業${Math.round((OT - 1) * 100)}%増）</div>
+    <table>
+      <thead><tr><th>日付</th><th>通常(h)</th><th>残業(h)</th><th>基本給</th><th>残業代</th><th>合計</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="5">総合計</td><td>¥${total.toLocaleString()}</td></tr></tfoot>
+    </table>`;
+
+  window.print();
 }
 
 // ── CSV ───────────────────────────────────────────────────
